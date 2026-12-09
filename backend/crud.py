@@ -29,3 +29,14 @@ def get_patient_symptoms(db: Session, patient_id: str):
         .order_by(SymptomLog.timestamp.asc(), SymptomLog.id.asc())
         .all()
     )
+def delete_symptom(db: Session, symptom_id: int):
+    symptom = db.query(SymptomLog).filter(
+        SymptomLog.id == symptom_id
+    ).first()
+
+    if symptom is None:
+        return False
+
+    db.delete(symptom)
+    db.commit()
+    return True

@@ -67,6 +67,7 @@ with st.form("symptom_form"):
 
 st.divider()
 
+
 if patient_id.strip():
     st.subheader("Symptom History")
 
@@ -107,18 +108,51 @@ if patient_id.strip():
 
             st.subheader("Recent Symptom Records")
 
-            st.dataframe(
-                df[
-                    [
-                        "id",
-                        "symptom_description",
-                        "severity",
-                        "timestamp"
-                    ]
-                ],
-                width="stretch",
-                hide_index=True
-            )
+            header = st.columns([0.5, 1.5, 0.7, 2, 0.5])
+
+            header[0].markdown("**ID**")
+            header[1].markdown("**Symptom**")
+            header[2].markdown("**Severity**")
+            header[3].markdown("**Timestamp**")
+            header[4].markdown("**Delete**")
+
+            for _, record in df.iterrows():
+                cols = st.columns([0.5, 1.5, 0.7, 2, 0.5])
+
+                symptom_id = int(record["id"])
+
+                cols[0].write(symptom_id)
+                cols[1].write(record["symptom_description"])
+                cols[2].write(int(record["severity"]))
+                cols[3].write(
+                    record["timestamp"].strftime(
+                        "%Y-%m-%d %H:%M:%S UTC"
+                    )
+                )
+
+                if cols[4].button(
+                    "🗑️",
+                    key=f"delete_{symptom_id}",
+                    help="Delete this symptom record"
+                ):
+                    try:
+                        delete_response = requests.delete(
+                            f"{API_URL}/symptoms/{symptom_id}",
+                            timeout=10
+                        )
+
+                        delete_response.raise_for_status()
+
+                        st.success(
+                            "Symptom record deleted successfully!"
+                        )
+
+                        st.rerun()
+
+                    except requests.RequestException as e:
+                        st.error(
+                            f"Unable to delete symptom record: {e}"
+                        )
 
             st.divider()
 

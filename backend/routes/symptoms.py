@@ -1,5 +1,5 @@
 from typing import List
-
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -30,3 +30,14 @@ def get_symptoms(
 ):
 
     return crud.get_patient_symptoms(db, patient_id)
+@router.delete("/symptoms/{symptom_id}")
+def delete_symptom(symptom_id: int, db: Session = Depends(get_db)):
+    deleted = crud.delete_symptom(db, symptom_id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Symptom record not found"
+        )
+
+    return {"message": "Symptom deleted successfully"}
