@@ -2,6 +2,7 @@
 import streamlit as st
 import requests
 import pandas as pd
+import plotly.express as px
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -14,7 +15,6 @@ st.set_page_config(
 st.title("🩺 HealthTrack")
 st.caption("Patient Symptom Monitoring Dashboard")
 
-# Patient information
 st.subheader("Patient Information")
 
 patient_id = st.text_input(
@@ -24,11 +24,9 @@ patient_id = st.text_input(
 
 st.divider()
 
-# Symptom submission
 st.subheader("Add New Symptom")
 
 with st.form("symptom_form"):
-
     symptom = st.text_input(
         "Symptom Description",
         placeholder="Example: Headache"
@@ -41,17 +39,13 @@ with st.form("symptom_form"):
         value=5
     )
 
-    submitted = st.form_submit_button(
-        "Submit Symptom"
-    )
+    submitted = st.form_submit_button("Submit Symptom")
 
     if submitted:
-
         if not patient_id.strip() or not symptom.strip():
             st.error("Please enter Patient ID and symptom.")
 
         else:
-
             payload = {
                 "patient_id": patient_id.strip(),
                 "symptom_description": symptom.strip(),
@@ -59,45 +53,33 @@ with st.form("symptom_form"):
             }
 
             try:
-
                 response = requests.post(
                     f"{API_URL}/symptoms",
                     json=payload,
                     timeout=10
                 )
 
-                if response.status_code == 200:
-                    st.success("Symptom recorded successfully!")
-
-                else:
-                    st.error(
-                        f"Submission failed: {response.text}"
-                    )
+                response.raise_for_status()
+                st.success("Symptom recorded successfully!")
 
             except requests.RequestException as e:
-                st.error(f"Backend connection error: {e}")
-
+                st.error(f"Submission failed: {e}")
 
 st.divider()
 
-# Patient symptom history
 if patient_id.strip():
-
     st.subheader("Symptom History")
 
     try:
-
         response = requests.get(
             f"{API_URL}/patients/{patient_id.strip()}/symptoms",
             timeout=10
         )
 
         response.raise_for_status()
-
         records = response.json()
 
         if records:
-
             df = pd.DataFrame(records)
 
             df["timestamp"] = pd.to_datetime(
@@ -105,7 +87,6 @@ if patient_id.strip():
                 utc=True
             )
 
-            # Dashboard metrics
             total_entries = len(df)
 
             unique_symptoms = df[
@@ -124,7 +105,6 @@ if patient_id.strip():
                 unique_symptoms
             )
 
-            # History table
             st.subheader("Recent Symptom Records")
 
             st.dataframe(
@@ -136,14 +116,78 @@ if patient_id.strip():
                         "timestamp"
                     ]
                 ],
-                use_container_width=True,
+                width="stretch",
+                hide_index=True
+            )
+
+            st.divider()
+
+            st.subheader("Symptom Analytics")
+
+            available_symptoms = sorted(
+                df["symptom_description"].unique().tolist()
+            )
+
+            selected_symptom = st.selectbox(
+                "Filter by Symptom",
+                available_symptoms
+            )
+
+            filtered_df = df[
+                df["symptom_description"] == selected_symptom
+            ].sort_values("timestamp")
+
+            fig = px.line(
+                filtered_df,
+                x="timestamp",
+                y="severity",
+                markers=True,
+                title=f"{selected_symptom} Severity Trend",
+                labels={
+                    "timestamp": "Date",
+                    "severity": "Severity (1-10)"
+                }
+            )
+
+            fig.update_yaxes(
+                range=[0, 10],
+                dtick=1
+            )
+
+            st.plotly_chart(
+                fig,
+                width="stretch"
+            )
+
+            st.subheader("Filter Symptom History")
+
+            history_symptom = st.selectbox(
+                "Choose symptom to view",
+                ["All Symptoms"] + available_symptoms
+            )
+
+            if history_symptom == "All Symptoms":
+                display_df = df
+            else:
+                display_df = df[
+                    df["symptom_description"] == history_symptom
+                ]
+
+            st.dataframe(
+                display_df[
+                    [
+                        "id",
+                        "symptom_description",
+                        "severity",
+                        "timestamp"
+                    ]
+                ],
+                width="stretch",
                 hide_index=True
             )
 
         else:
-
             st.info("No symptom records found for this patient.")
 
     except requests.RequestException as e:
-
         st.error(f"Unable to retrieve symptom history: {e}")
